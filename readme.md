@@ -1,118 +1,92 @@
-# 🌀 Bi-Directional File Sync Script
-This Python script synchronizes files between two directories — commonly used to keep a **local folder** and a **network drive** or **remote folder** in sync. It ensures both locations contain the most recent versions of all files.
+# Bi-Directional File Sync
 
-## 🧩 Features
-- ✅ **Bi-directional sync** (default mode)
-- ✅ **One-way sync** from a reference (`--reference`)
-- ✅ **Mirror mode** (`--mirror`): deletes files/folders not present in the reference
-- ✅ **Dry-run** support: simulate what would happen without modifying files
-- ✅ Skips temp/locked/unwanted files (e.g., `.Rhistory`)
-- ✅ Logs all actions to `sync_log.txt`
-- 🧹 Safely handles permission errors without crashing
+A dependency-free Python command-line tool that synchronizes files between two directories. It runs on Windows, Linux, and macOS and can be used with local folders, mounted drives, and network shares.
 
----
+## Requirements
 
-## 🧪 Requirements
-* Python 3.6 or higher
-* No external libraries required (only `os`, `shutil`, `logging`, `argparse`, `pathlib`)
-* Windows (Tested with 10)
+- Python 3.6 or newer
+- No third-party packages
 
----
+## Usage
 
-## 🚀 Usage
-Run the script via command line or schedule it as a Windows task.
+Run the script from a terminal. Quote paths that contain spaces.
 
-### 🔁 Bi-Directional Sync (default)
+Linux and macOS:
+
 ```bash
-python sync.py --src "C:\Users\me\Documents\my_folder" --dst "\\server\shared\folder"
+python3 synch_files.py --src "$HOME/Documents/source" --dst "/Volumes/backup/destination"
 ```
 
-### ➡️ One-Way Sync Using Reference
-```bash
-python sync.py --src "C:\source" --dst "\\server\destination" --reference source
-```
-```bash
-python sync.py --src "C:\source" --dst "\\server\destination" --reference destination
+Windows PowerShell:
+
+```powershell
+py synch_files.py --src "C:\Users\me\Documents\source" --dst "\\server\shared\destination"
 ```
 
-### Mirror Mode (with deletion)
+By default, the script copies new or newer files in both directions. It does not propagate deletions in this mode.
+
+### One-way sync
+
+Choose which directory is authoritative with `--reference`:
+
 ```bash
-python sync.py --src "C:\source" --dst "\\server\destination" --reference source --mirror
+python3 synch_files.py --src "/path/to/source" --dst "/path/to/destination" --reference source
+python3 synch_files.py --src "/path/to/source" --dst "/path/to/destination" --reference destination
 ```
-> ⚠️ **Warning** Files not present in the reference will be permanently deleted from the target!
 
-### 🧪 Dry-Run (simulate actions only)
+Files are copied from the reference directory to the other directory if they are missing or have an older modification time.
+
+### Mirror mode
+
+Mirror mode additionally deletes files and directories from the target when they are absent from the reference. It requires `--reference`; the source is never treated as the target when `--reference destination` is selected.
+
 ```bash
-python sync.py --src "C:\source" --dst "\\server\destination" --reference source --mirror --dry-run
+python3 synch_files.py --src "/path/to/source" --dst "/path/to/destination" --reference source --mirror
 ```
 
----
+**Warning:** mirror deletions are permanent. Preview them first with `--dry-run`:
 
-## ⚙️ Command-Line Arguments
-| Argument      | Description                                                               |
-| ------------- | ------------------------------------------------------------------------- |
-| `--src`       | Source directory (e.g., local folder)                                     |
-| `--dst`       | Destination directory (e.g., remote server path)                          |
-| `--reference` | Optional. Set as `source` or `destination` to enable one-way syncing      |
-| `--mirror`    | Optional. Deletes extra files/folders in the target to make a true mirror |
-| `--dry-run`   | Optional. No changes made, logs what *would* be done                      |
-
----
-
-## 🗂 Ignored Files
-The script skips files with the following extensions:
-* `.Rhistory`
-* `.tmp`
-* `.lock`
-You can modify this list in the script via the `IGNORED_EXTENSIONS` variable.
-
----
-
-## 📜 Logging
-
-* A `sync_log.txt` file is created in the same directory as the script.
-* The log is **cleared on each run**.
-* Logs include:
-
-  * Start and end times
-  * Skipped / Copied / Deleted files
-  * Errors and permission issues
-
----
-
-## 📅 Scheduling with Windows Task Scheduler
-To schedule automated syncing:
-1. Open **Task Scheduler**
-2. Create a new Task
-3. In the **Actions** tab, add:
-    * Program/Script: `python`
-    * **Arguments**: `C:\path\to\synch_files.py "C:\src" "\\server\dst" --reference source --mirror`
-    * Start in : `C:\path\to\script\directory`
-4. Set **triggers** as desired (e.g. on login or every X minutes).
-5. Ensure the task runs with highest privileges and correct user permissions.
-
----
-
-## 📌 Notes
-* Always test with `--dry-run` before using `--mirror`.
-* Ensure mapped devices are accessible when scheduled (or use UNC paths).
-* The script does not sync file deletions in bi-directional mode (only in mirror mode)
-* Avoid syncing locked files or system directories
-
----
-
-## ✨ Example
 ```bash
-python sync.py --src "C:\Data" --dst "\\nas-server\backups\Data" --reference source --mirror
+python3 synch_files.py --src "/path/to/source" --dst "/path/to/destination" --reference source --mirror --dry-run
 ```
-This will copy all newer files from `C:\Data` to the server and delete any files in the destination not present in the source.
 
----
+The same options work with `py synch_files.py` in PowerShell.
 
-## 📄 License
-This script is provided as-is under the [MIT License](https://opensource.org/licenses/MIT).
+## Options
 
----
+| Option | Description |
+| --- | --- |
+| `--src` | First directory to sync; required |
+| `--dst` | Second directory to sync; required |
+| `-r`, `--reference` | Optional one-way direction: `source` or `destination` |
+| `--mirror` | Delete target entries absent from the reference; requires `--reference` |
+| `--dry-run` | Log planned copies and deletions without changing files |
 
-## WIP
-Currently working on logging file deletion (logging which file got when deleted and why).
+## File handling and logging
+
+- Files ending in `.Rhistory`, `.tmp`, or `.lock` are skipped during copying.
+- Newer modification times determine which copy is used; equal timestamps do not trigger a copy.
+- The log file `sync_log.txt` is written beside the script and replaced on each run.
+- Missing or invalid source/destination directories and invalid option combinations are reported as command-line errors.
+
+## Scheduling
+
+The script can be run by any platform's scheduler. Use the full path to the Python interpreter, script, and directories in scheduled tasks:
+
+- **Linux:** schedule a command with `cron` or a `systemd` timer.
+- **macOS:** use a `launchd` LaunchAgent.
+- **Windows:** use Task Scheduler with `py` (or the full path to `python.exe`) and the script arguments.
+
+Ensure the scheduled process runs as a user with access to both directories. For network shares, make sure they are mounted or otherwise accessible in that user's session before starting the sync.
+
+## Tests
+
+Run the standard-library test suite from the repository root:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+MIT; see [LICENSE](LICENSE).
